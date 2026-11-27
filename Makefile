@@ -1,3 +1,4 @@
+VERSION ?= 0.1.0
 CXX ?= g++
 PKG_CONFIG ?= pkg-config
 
