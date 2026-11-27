@@ -1,6 +1,7 @@
 #include "../src/decor_theme.hpp"
 #include "../src/decor_render.hpp"
 #include <glib.h>
+#include <glib/gstdio.h>
 #include <cassert>
 #include <cmath>
 #include <cstdio>
