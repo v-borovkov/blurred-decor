@@ -1,0 +1,27 @@
+<?xml version="1.0"?>
+<wayfire>
+	<plugin name="blurred-decor">
+		<_short>Blurred Suite Decoration</_short>
+		<_long>Superellipse glass SSD window frame with concave header, circular suite buttons, and live blurred-settings sync</_long>
+		<category>Effects</category>
+		<option name="font" type="string">
+			<_short>Title Font</_short>
+			<_long>Font used for window titles in the concave header bar</_long>
+			<default>Sans Bold 10</default>
+		</option>
+		<option name="title_height" type="int">
+			<_short>Header Height</_short>
+			<_long>Height of the top decoration bar in pixels</_long>
+			<default>40</default>
+			<min>30</min>
+			<max>64</max>
+		</option>
+		<option name="border_size" type="int">
+			<_short>Border Width</_short>
+			<_long>Outer frame thickness in pixels</_long>
+			<default>3</default>
+			<min>2</min>
+			<max>10</max>
+		</option>
+	</plugin>
+</wayfire>
