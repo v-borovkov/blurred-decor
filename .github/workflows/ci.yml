@@ -18,7 +18,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             build-essential pkg-config cppcheck \
-            libpangocairo-1.0-dev libglib2.0-dev
+            libpango1.0-dev libglib2.0-dev
 
       - name: Run cppcheck
         run: |
@@ -33,5 +33,5 @@ jobs:
 
       - name: Build & run ASan/UBSan test suite
         run: |
-          make sanitize
+          make CXXFLAGS="-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer" LDFLAGS="-fsanitize=address,undefined" test_decor
           make test
