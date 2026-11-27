@@ -15,7 +15,7 @@ SRCS := src/decor_theme.cpp \
         src/decor_render.cpp \
         src/decor_plugin.cpp
 
-.PHONY: all install uninstall clean
+.PHONY: all sanitize test install uninstall clean
 
 all: $(TARGET)
 
@@ -31,4 +31,17 @@ uninstall:
 	rm -f $(DESTDIR)$(METADATADIR)/blurred-decor.xml
 
 clean:
-	rm -f $(TARGET)
+	rm -f $(TARGET) $(TEST_TARGET)
+TEST_TARGET := test_decor
+TEST_SRCS := tests/test_main.cpp src/decor_theme.cpp src/decor_render.cpp
+TEST_CFLAGS := $(shell $(PKG_CONFIG) --cflags pangocairo glib-2.0)
+TEST_LIBS := $(shell $(PKG_CONFIG) --libs pangocairo glib-2.0) -lm
+
+$(TEST_TARGET): $(TEST_SRCS) src/decor_theme.hpp src/decor_render.hpp
+	$(CXX) $(CXXFLAGS) -std=c++20 -Wall -Wextra $(TEST_CFLAGS) -o $@ $(TEST_SRCS) $(TEST_LIBS)
+
+sanitize:
+	$(MAKE) CXXFLAGS="-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer" LDFLAGS="-fsanitize=address,undefined" clean $(TARGET) $(TEST_TARGET)
+
+test: $(TEST_TARGET)
+	LSAN_OPTIONS=suppressions=tests/lsan.supp ./$(TEST_TARGET) --verbose
