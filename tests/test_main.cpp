@@ -76,7 +76,7 @@ static void test_render_ssd_frames()
     m.maximized = false;
     m.title = "Blurred Decor Sanitize Test";
 
-    DecorButtonHover hovers[] = {
+    const DecorButtonHover hovers[] = {
         DecorButtonHover::NONE,
         DecorButtonHover::MINIMIZE,
         DecorButtonHover::MAXIMIZE,

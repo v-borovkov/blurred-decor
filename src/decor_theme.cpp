@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cstdlib>
 
-RgbaColor parse_hex_color(const std::string &hex, RgbaColor fallback)
+RgbaColor parse_hex_color(const std::string &hex, const RgbaColor &fallback)
 {
     if (hex.size() < 7 || hex[0] != '#')
         return fallback;

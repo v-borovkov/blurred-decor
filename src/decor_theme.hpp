@@ -29,7 +29,7 @@ struct BlurredDecorTheme
     double exponent_n = 3.8;
 };
 
-RgbaColor parse_hex_color(const std::string &hex, RgbaColor fallback);
+RgbaColor parse_hex_color(const std::string &hex, const RgbaColor &fallback);
 std::string get_blurred_theme_dir();
 std::string get_blurred_theme_file();
 BlurredDecorTheme load_blurred_decor_theme();

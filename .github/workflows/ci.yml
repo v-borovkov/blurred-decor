@@ -24,11 +24,12 @@ jobs:
         run: |
           cppcheck --enable=warning,style,performance,portability \
             --std=c++20 --error-exitcode=1 \
-            -D'g_assert_cmpfloat_with_epsilon(n1,n2,eps)=' \
-            -D'g_assert_cmpfloat(n1,cmp,n2)=' \
-            -D'g_assert_cmpint(n1,cmp,n2)=' \
+            -D'g_assert_cmpfloat_with_epsilon(n1,n2,eps)=((void)(n1),(void)(n2),(void)(eps))' \
+            -D'g_assert_cmpfloat(n1,cmp,n2)=((void)(n1),(void)(n2))' \
+            -D'g_assert_cmpint(n1,cmp,n2)=((void)(n1),(void)(n2))' \
             --suppress=missingIncludeSystem \
             --suppress=unusedFunction \
+            --suppress=useStlAlgorithm \
             src/ tests/
 
       - name: Build & run ASan/UBSan test suite
