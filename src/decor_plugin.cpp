@@ -669,24 +669,54 @@ class BlurredDecorPlugin : public wf::plugin_interface_t
     BlurredDecorNodePtr find_resize_target_at(wf::pointf_t gpos, uint32_t &out_edges)
     {
         out_edges = 0;
-        /* Check active/focused view first, then remaining mapped views in reverse (top-to-bottom) */
-        for (int pass = 0; pass < 2; pass++)
+
+        /* Ask Wayfire's scene graph what is actually topmost/unoccluded at gpos */
+        auto hit = wf::get_core().scene()->find_node_at(gpos);
+        if (!hit)
+            return nullptr;
+
+        /* Case 1: Topmost hit node IS a BlurredDecorNode */
+        if (auto *decor_raw = dynamic_cast<BlurredDecorNode *>(hit->node.get()))
         {
-            for (auto it = active_nodes.rbegin(); it != active_nodes.rend(); ++it)
+            for (auto &n : active_nodes)
             {
-                auto &n = *it;
-                if (!n || !n->view || !n->view->is_mapped())
-                    continue;
-                if ((pass == 0) != n->view->activated)
-                    continue;
-                uint32_t edges = n->edges_at_global_pos(gpos);
-                if (edges != 0)
+                if (n.get() == decor_raw && n->view && n->view->is_mapped())
                 {
-                    out_edges = edges;
-                    return n;
+                    uint32_t edges = n->edges_at_global_pos(gpos);
+                    if (edges != 0)
+                    {
+                        out_edges = edges;
+                        return n;
+                    }
+                    return nullptr;
                 }
             }
+            return nullptr;
         }
+
+        /* Case 2: Topmost hit node is a client surface (or child of a view).
+         * Walk up parent nodes to find the owning view; only allow inner-edge
+         * resize on THAT topmost view—never fall through to lower windows. */
+        wf::scene::node_t *cur = hit->node.get();
+        while (cur)
+        {
+            for (auto &n : active_nodes)
+            {
+                if (n && n->view && n->view->is_mapped() &&
+                    n->view->get_surface_root_node().get() == cur)
+                {
+                    uint32_t edges = n->edges_at_global_pos(gpos);
+                    if (edges != 0)
+                    {
+                        out_edges = edges;
+                        return n;
+                    }
+                    return nullptr;
+                }
+            }
+            cur = cur->parent();
+        }
+
         return nullptr;
     }
 
