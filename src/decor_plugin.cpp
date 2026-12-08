@@ -537,14 +537,13 @@ class BlurredDecorPlugin : public wf::plugin_interface_t
         if (!toplevel || !toplevel->is_mapped() || !toplevel->toplevel() || toplevel->parent != nullptr || !toplevel->should_be_decorated())
             return;
 
-        for (const auto &n : active_nodes)
+        auto existing = std::find_if(active_nodes.begin(), active_nodes.end(),
+            [toplevel](const BlurredDecorNodePtr &n) { return n && n->view == toplevel; });
+        if (existing != active_nodes.end())
         {
-            if (n && n->view == toplevel)
-            {
-                n->apply_margins();
-                n->mark_dirty();
-                return;
-            }
+            (*existing)->apply_margins();
+            (*existing)->mark_dirty();
+            return;
         }
 
         BlurredDecorNodePtr node(new BlurredDecorNode(toplevel));
@@ -676,19 +675,19 @@ class BlurredDecorPlugin : public wf::plugin_interface_t
             return nullptr;
 
         /* Case 1: Topmost hit node IS a BlurredDecorNode */
-        if (auto *decor_raw = dynamic_cast<BlurredDecorNode *>(hit->node.get()))
+        if (const auto *decor_raw = dynamic_cast<const BlurredDecorNode *>(hit->node.get()))
         {
-            for (auto &n : active_nodes)
+            auto it = std::find_if(active_nodes.begin(), active_nodes.end(),
+                [decor_raw](const BlurredDecorNodePtr &n) {
+                    return n && n.get() == decor_raw && n->view && n->view->is_mapped();
+                });
+            if (it != active_nodes.end())
             {
-                if (n.get() == decor_raw && n->view && n->view->is_mapped())
+                uint32_t edges = (*it)->edges_at_global_pos(gpos);
+                if (edges != 0)
                 {
-                    uint32_t edges = n->edges_at_global_pos(gpos);
-                    if (edges != 0)
-                    {
-                        out_edges = edges;
-                        return n;
-                    }
-                    return nullptr;
+                    out_edges = edges;
+                    return *it;
                 }
             }
             return nullptr;
@@ -700,19 +699,20 @@ class BlurredDecorPlugin : public wf::plugin_interface_t
         wf::scene::node_t *cur = hit->node.get();
         while (cur)
         {
-            for (auto &n : active_nodes)
+            auto it = std::find_if(active_nodes.begin(), active_nodes.end(),
+                [cur](const BlurredDecorNodePtr &n) {
+                    return n && n->view && n->view->is_mapped() &&
+                           n->view->get_surface_root_node().get() == cur;
+                });
+            if (it != active_nodes.end())
             {
-                if (n && n->view && n->view->is_mapped() &&
-                    n->view->get_surface_root_node().get() == cur)
+                uint32_t edges = (*it)->edges_at_global_pos(gpos);
+                if (edges != 0)
                 {
-                    uint32_t edges = n->edges_at_global_pos(gpos);
-                    if (edges != 0)
-                    {
-                        out_edges = edges;
-                        return n;
-                    }
-                    return nullptr;
+                    out_edges = edges;
+                    return *it;
                 }
+                return nullptr;
             }
             cur = cur->parent();
         }
