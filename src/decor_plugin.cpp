@@ -43,6 +43,7 @@ class BlurredDecorNode : public wf::scene::node_t, public wf::pointer_interactio
     DecorButtonHover hover = DecorButtonHover::NONE;
     wf::pointf_t last_cursor{50.0, 20.0};
     uint32_t last_click_time = 0;
+    uint32_t last_handled_press_time = 0;
     std::string active_cursor = "default";
     wf::geometry_t last_valid_bbox{0, 0, 0, 0};
     wf::geometry_t last_frame_bbox{0, 0, 0, 0};
@@ -380,6 +381,9 @@ class BlurredDecorNode : public wf::scene::node_t, public wf::pointer_interactio
     {
         if (event.state != WL_POINTER_BUTTON_STATE_PRESSED || event.button != BTN_LEFT || !view || !view->is_mapped())
             return;
+        if (last_handled_press_time == event.time_msec)
+            return;
+        last_handled_press_time = event.time_msec;
 
         auto bbox = get_bounding_box();
         auto global_pos = wf::get_core().get_cursor_position();
@@ -872,6 +876,9 @@ class BlurredDecorPlugin : public wf::plugin_interface_t
                     if (it != active_nodes.end())
                     {
                         auto &n = *it;
+                        if (n->last_handled_press_time == ev->event->time_msec)
+                            return;
+                        n->last_handled_press_time = ev->event->time_msec;
                         auto sroot = n->view->get_surface_root_node();
                         auto bbox = n->get_bounding_box();
                         if (sroot)
@@ -920,8 +927,9 @@ class BlurredDecorPlugin : public wf::plugin_interface_t
 
             uint32_t edges = 0;
             auto target = find_resize_target_at(gpos, edges);
-            if (target && target->view && edges != 0)
+            if (target && target->view && edges != 0 && target->last_handled_press_time != ev->event->time_msec)
             {
+                target->last_handled_press_time = ev->event->time_msec;
                 wf::get_core().default_wm->resize_request(target->view, edges);
             }
         };
