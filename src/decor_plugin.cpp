@@ -953,20 +953,7 @@ class BlurredDecorPlugin : public wf::plugin_interface_t
                         cur = hit->local_coords;
                     }
                 }
-                else
-                {
-                    n = find_topmost_decor_at(gpos);
-                    if (n && n->view)
-                    {
-                        auto sroot = n->view->get_surface_root_node();
-                        auto bbox = n->get_bounding_box();
-                        if (sroot)
-                        {
-                            wf::pointf_t slocal = sroot->to_local(gpos);
-                            cur = {slocal.x - bbox.x, slocal.y - bbox.y};
-                        }
-                    }
-                }
+
             }
 
             if (n && n->view && n->view->is_mapped() && !n->is_closing)
