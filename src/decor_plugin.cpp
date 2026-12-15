@@ -110,6 +110,7 @@ class BlurredDecorNode : public wf::scene::node_t, public wf::pointer_interactio
         dirty = true;
         if (view && view->is_mapped())
         {
+            ensure_front();
             wf::scene::update(shared_from_this(), wf::scene::update_flag::GEOMETRY);
             auto b = get_bounding_box();
             wf::scene::damage_node(this, {b.x - 20, b.y - 20, b.width + 40, b.height + 40});
@@ -124,6 +125,18 @@ class BlurredDecorNode : public wf::scene::node_t, public wf::pointer_interactio
         if (is_max || !g_theme.shadow_enabled || g_theme.shadow_intensity <= 0.01)
             return 0;
         return 16;
+    }
+
+    void ensure_front()
+    {
+        if (!view || !view->is_mapped() || is_closing)
+            return;
+        auto sroot = view->get_surface_root_node();
+        if (!sroot)
+            return;
+        auto children = sroot->get_children();
+        if (children.empty() || children.front().get() != this)
+            wf::scene::readd_front(sroot, shared_from_this());
     }
 
     wf::geometry_t get_bounding_box() override
@@ -916,59 +929,96 @@ class BlurredDecorPlugin : public wf::plugin_interface_t
                 return;
 
             auto gpos = wf::get_core().get_cursor_position();
+            for (auto &n : active_nodes)
+            {
+                if (n)
+                    n->ensure_front();
+            }
+
             auto hit = wf::get_core().scene()->find_node_at(gpos);
+            BlurredDecorNodePtr n = nullptr;
+            wf::pointf_t cur{0.0, 0.0};
+
             if (hit)
             {
                 if (const auto *decor_raw = dynamic_cast<const BlurredDecorNode *>(hit->node.get()))
                 {
                     auto it = std::find_if(active_nodes.begin(), active_nodes.end(),
-                        [decor_raw](const BlurredDecorNodePtr &n) {
-                            return n && n.get() == decor_raw && n->view && n->view->is_mapped() && !n->is_closing;
+                        [decor_raw](const BlurredDecorNodePtr &cand) {
+                            return cand && cand.get() == decor_raw && cand->view && cand->view->is_mapped() && !cand->is_closing;
                         });
                     if (it != active_nodes.end())
                     {
-                        auto &n = *it;
-                        if (n->last_handled_press_time == ev->event->time_msec)
-                            return;
-                        n->last_handled_press_time = ev->event->time_msec;
-
-                        wf::pointf_t cur = hit->local_coords;
-                        auto btn = n->hit_test_button(cur);
-                        if (btn == DecorButtonHover::CLOSE) {
-                            n->view->close();
-                            return;
-                        }
-                        if (btn == DecorButtonHover::MAXIMIZE) {
-                            if (n->view->pending_tiled_edges() == wf::TILED_EDGES_ALL)
-                                wf::get_core().default_wm->tile_request(n->view, 0);
-                            else
-                                wf::get_core().default_wm->tile_request(n->view, wf::TILED_EDGES_ALL);
-                            return;
-                        }
-                        if (btn == DecorButtonHover::MINIMIZE) {
-                            wf::get_core().default_wm->minimize_request(n->view, true);
-                            return;
-                        }
-                        uint32_t edges = n->detect_resize_edges(cur);
-                        if (edges != 0) {
-                            wf::get_core().default_wm->resize_request(n->view, edges);
-                            return;
-                        }
-                        double ly = cur.y - (double)n->current_shadow_pad();
-                        if (ly >= 0.0 && ly <= (double)(int)n->opt_title_h) {
-                            wf::get_core().default_wm->focus_raise_view(n->view);
-                            if (ev->event->time_msec - n->last_click_time < 300) {
-                                if (n->view->pending_tiled_edges() == wf::TILED_EDGES_ALL)
-                                    wf::get_core().default_wm->tile_request(n->view, 0);
-                                else
-                                    wf::get_core().default_wm->tile_request(n->view, wf::TILED_EDGES_ALL);
-                            } else {
-                                wf::get_core().default_wm->move_request(n->view);
-                            }
-                            n->last_click_time = ev->event->time_msec;
-                            return;
+                        n = *it;
+                        cur = hit->local_coords;
+                    }
+                }
+                else
+                {
+                    n = find_topmost_decor_at(gpos);
+                    if (n && n->view)
+                    {
+                        auto sroot = n->view->get_surface_root_node();
+                        auto bbox = n->get_bounding_box();
+                        if (sroot)
+                        {
+                            wf::pointf_t slocal = sroot->to_local(gpos);
+                            cur = {slocal.x - bbox.x, slocal.y - bbox.y};
                         }
                     }
+                }
+            }
+
+            if (n && n->view && n->view->is_mapped() && !n->is_closing)
+            {
+                if (n->last_handled_press_time == ev->event->time_msec)
+                    return;
+
+                auto btn = n->hit_test_button(cur);
+                if (btn == DecorButtonHover::CLOSE) {
+                    n->last_handled_press_time = ev->event->time_msec;
+                    n->view->close();
+                    return;
+                }
+                if (btn == DecorButtonHover::MAXIMIZE) {
+                    n->last_handled_press_time = ev->event->time_msec;
+                    if (n->view->pending_tiled_edges() == wf::TILED_EDGES_ALL)
+                        wf::get_core().default_wm->tile_request(n->view, 0);
+                    else
+                        wf::get_core().default_wm->tile_request(n->view, wf::TILED_EDGES_ALL);
+                    return;
+                }
+                if (btn == DecorButtonHover::MINIMIZE) {
+                    n->last_handled_press_time = ev->event->time_msec;
+                    wf::get_core().default_wm->minimize_request(n->view, true);
+                    return;
+                }
+
+                uint32_t edges = n->detect_resize_edges(cur);
+                if (edges != 0) {
+                    n->last_handled_press_time = ev->event->time_msec;
+                    wf::get_core().default_wm->resize_request(n->view, edges);
+                    return;
+                }
+
+                double sp = (double)n->current_shadow_pad();
+                auto bbox = n->get_bounding_box();
+                double fw = bbox.width - sp * 2.0;
+                double lx = cur.x - sp;
+                double ly = cur.y - sp;
+                if (lx >= 0.0 && lx <= fw && ly >= 0.0 && ly <= (double)(int)n->opt_title_h) {
+                    n->last_handled_press_time = ev->event->time_msec;
+                    wf::get_core().default_wm->focus_raise_view(n->view);
+                    if (ev->event->time_msec - n->last_click_time < 300) {
+                        if (n->view->pending_tiled_edges() == wf::TILED_EDGES_ALL)
+                            wf::get_core().default_wm->tile_request(n->view, 0);
+                        else
+                            wf::get_core().default_wm->tile_request(n->view, wf::TILED_EDGES_ALL);
+                    } else {
+                        wf::get_core().default_wm->move_request(n->view);
+                    }
+                    n->last_click_time = ev->event->time_msec;
+                    return;
                 }
             }
 
