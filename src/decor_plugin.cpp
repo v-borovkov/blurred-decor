@@ -883,7 +883,6 @@ class BlurredDecorPlugin : public wf::plugin_interface_t
                         if (n->last_handled_press_time == ev->event->time_msec)
                             return;
                         n->last_handled_press_time = ev->event->time_msec;
-                        auto bbox = n->get_bounding_box();
                         {
                             wf::pointf_t cur = hit->local_coords;
                             auto btn = n->hit_test_button(cur);
