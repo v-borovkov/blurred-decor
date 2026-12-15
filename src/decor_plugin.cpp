@@ -916,6 +916,62 @@ class BlurredDecorPlugin : public wf::plugin_interface_t
                 return;
 
             auto gpos = wf::get_core().get_cursor_position();
+            auto hit = wf::get_core().scene()->find_node_at(gpos);
+            if (hit)
+            {
+                if (const auto *decor_raw = dynamic_cast<const BlurredDecorNode *>(hit->node.get()))
+                {
+                    auto it = std::find_if(active_nodes.begin(), active_nodes.end(),
+                        [decor_raw](const BlurredDecorNodePtr &n) {
+                            return n && n.get() == decor_raw && n->view && n->view->is_mapped() && !n->is_closing;
+                        });
+                    if (it != active_nodes.end())
+                    {
+                        auto &n = *it;
+                        if (n->last_handled_press_time == ev->event->time_msec)
+                            return;
+                        n->last_handled_press_time = ev->event->time_msec;
+
+                        wf::pointf_t cur = hit->local_coords;
+                        auto btn = n->hit_test_button(cur);
+                        if (btn == DecorButtonHover::CLOSE) {
+                            n->view->close();
+                            return;
+                        }
+                        if (btn == DecorButtonHover::MAXIMIZE) {
+                            if (n->view->pending_tiled_edges() == wf::TILED_EDGES_ALL)
+                                wf::get_core().default_wm->tile_request(n->view, 0);
+                            else
+                                wf::get_core().default_wm->tile_request(n->view, wf::TILED_EDGES_ALL);
+                            return;
+                        }
+                        if (btn == DecorButtonHover::MINIMIZE) {
+                            wf::get_core().default_wm->minimize_request(n->view, true);
+                            return;
+                        }
+                        uint32_t edges = n->detect_resize_edges(cur);
+                        if (edges != 0) {
+                            wf::get_core().default_wm->resize_request(n->view, edges);
+                            return;
+                        }
+                        double ly = cur.y - (double)n->current_shadow_pad();
+                        if (ly >= 0.0 && ly <= (double)(int)n->opt_title_h) {
+                            wf::get_core().default_wm->focus_raise_view(n->view);
+                            if (ev->event->time_msec - n->last_click_time < 300) {
+                                if (n->view->pending_tiled_edges() == wf::TILED_EDGES_ALL)
+                                    wf::get_core().default_wm->tile_request(n->view, 0);
+                                else
+                                    wf::get_core().default_wm->tile_request(n->view, wf::TILED_EDGES_ALL);
+                            } else {
+                                wf::get_core().default_wm->move_request(n->view);
+                            }
+                            n->last_click_time = ev->event->time_msec;
+                            return;
+                        }
+                    }
+                }
+            }
+
             uint32_t edges = 0;
             auto target = find_resize_target_at(gpos, edges);
             if (target && target->view && edges != 0 && target->last_handled_press_time != ev->event->time_msec)
