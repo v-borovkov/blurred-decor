@@ -254,13 +254,9 @@ class BlurredDecorNode : public wf::scene::node_t, public wf::pointer_interactio
             view->pending_tiled_edges() == wf::TILED_EDGES_ALL)
             return 0;
 
-        auto sroot = view->get_surface_root_node();
-        if (!sroot)
-            return 0;
-
-        wf::pointf_t slocal = sroot->to_local(gpos);
+        wf::pointf_t nlocal = this->to_local(gpos);
         auto bbox = get_bounding_box();
-        wf::pointf_t local = {slocal.x - bbox.x, slocal.y - bbox.y};
+        wf::pointf_t local = {nlocal.x - bbox.x, nlocal.y - bbox.y};
 
         double sp = (double)current_shadow_pad();
         double fw = bbox.width - sp * 2.0;
@@ -387,8 +383,8 @@ class BlurredDecorNode : public wf::scene::node_t, public wf::pointer_interactio
 
         auto bbox = get_bounding_box();
         auto global_pos = wf::get_core().get_cursor_position();
-        auto surf_local = view->get_surface_root_node()->to_local(global_pos);
-        wf::pointf_t cur = {surf_local.x - bbox.x, surf_local.y - bbox.y};
+        auto nlocal = this->to_local(global_pos);
+        wf::pointf_t cur = {nlocal.x - bbox.x, nlocal.y - bbox.y};
         last_cursor = cur;
 
         auto btn = hit_test_button(cur);
@@ -804,12 +800,9 @@ class BlurredDecorPlugin : public wf::plugin_interface_t
             {
                 if (!n || !n->view || !n->view->is_mapped() || n->is_fullscreen() || n->is_closing)
                     continue;
-                auto sroot = n->view->get_surface_root_node();
-                if (!sroot)
-                    continue;
-                wf::pointf_t slocal = sroot->to_local(gpos);
+                wf::pointf_t nlocal = n->to_local(gpos);
                 auto bbox = n->get_bounding_box();
-                wf::pointf_t local = {slocal.x - bbox.x, slocal.y - bbox.y};
+                wf::pointf_t local = {nlocal.x - bbox.x, nlocal.y - bbox.y};
                 DecorButtonHover nh = DecorButtonHover::NONE;
                 if (local.x >= 0 && local.x <= bbox.width && local.y >= 0 && local.y <= bbox.height)
                     nh = n->hit_test_button(local);
@@ -879,12 +872,9 @@ class BlurredDecorPlugin : public wf::plugin_interface_t
                         if (n->last_handled_press_time == ev->event->time_msec)
                             return;
                         n->last_handled_press_time = ev->event->time_msec;
-                        auto sroot = n->view->get_surface_root_node();
                         auto bbox = n->get_bounding_box();
-                        if (sroot)
                         {
-                            wf::pointf_t slocal = sroot->to_local(gpos);
-                            wf::pointf_t cur = {slocal.x - bbox.x, slocal.y - bbox.y};
+                            wf::pointf_t cur = {hit->local_coords.x - bbox.x, hit->local_coords.y - bbox.y};
                             auto btn = n->hit_test_button(cur);
                             if (btn == DecorButtonHover::CLOSE) {
                                 n->view->close();
