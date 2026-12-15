@@ -248,13 +248,24 @@ class BlurredDecorNode : public wf::scene::node_t, public wf::pointer_interactio
         }
     }
 
+    wf::pointf_t global_to_node_local(wf::pointf_t gpos)
+    {
+        std::vector<wf::scene::node_t *> chain;
+        for (wf::scene::node_t *cur = this->parent(); cur != nullptr; cur = cur->parent())
+            chain.push_back(cur);
+        wf::pointf_t pt = gpos;
+        for (auto it = chain.rbegin(); it != chain.rend(); ++it)
+            pt = (*it)->to_local(pt);
+        return pt;
+    }
+
     uint32_t edges_at_global_pos(wf::pointf_t gpos)
     {
         if (!view || !view->is_mapped() || is_fullscreen() ||
             view->pending_tiled_edges() == wf::TILED_EDGES_ALL)
             return 0;
 
-        wf::pointf_t nlocal = this->to_local(gpos);
+        wf::pointf_t nlocal = global_to_node_local(gpos);
         auto bbox = get_bounding_box();
         wf::pointf_t local = {nlocal.x - bbox.x, nlocal.y - bbox.y};
 
@@ -383,7 +394,7 @@ class BlurredDecorNode : public wf::scene::node_t, public wf::pointer_interactio
 
         auto bbox = get_bounding_box();
         auto global_pos = wf::get_core().get_cursor_position();
-        auto nlocal = this->to_local(global_pos);
+        auto nlocal = global_to_node_local(global_pos);
         wf::pointf_t cur = {nlocal.x - bbox.x, nlocal.y - bbox.y};
         last_cursor = cur;
 
@@ -800,7 +811,7 @@ class BlurredDecorPlugin : public wf::plugin_interface_t
             {
                 if (!n || !n->view || !n->view->is_mapped() || n->is_fullscreen() || n->is_closing)
                     continue;
-                wf::pointf_t nlocal = n->to_local(gpos);
+                wf::pointf_t nlocal = n->global_to_node_local(gpos);
                 auto bbox = n->get_bounding_box();
                 wf::pointf_t local = {nlocal.x - bbox.x, nlocal.y - bbox.y};
                 DecorButtonHover nh = DecorButtonHover::NONE;
@@ -874,7 +885,7 @@ class BlurredDecorPlugin : public wf::plugin_interface_t
                         n->last_handled_press_time = ev->event->time_msec;
                         auto bbox = n->get_bounding_box();
                         {
-                            wf::pointf_t cur = {hit->local_coords.x - bbox.x, hit->local_coords.y - bbox.y};
+                            wf::pointf_t cur = hit->local_coords;
                             auto btn = n->hit_test_button(cur);
                             if (btn == DecorButtonHover::CLOSE) {
                                 n->view->close();
