@@ -110,6 +110,7 @@ class BlurredDecorNode : public wf::scene::node_t, public wf::pointer_interactio
         dirty = true;
         if (view && view->is_mapped())
         {
+            wf::scene::update(shared_from_this(), wf::scene::update_flag::GEOMETRY);
             auto b = get_bounding_box();
             wf::scene::damage_node(this, {b.x - 20, b.y - 20, b.width + 40, b.height + 40});
         }
@@ -681,13 +682,10 @@ class BlurredDecorPlugin : public wf::plugin_interface_t
             auto toplevel = wf::toplevel_cast(ev->view);
             if (!toplevel)
                 return;
-            for (auto &n : active_nodes)
+            if (toplevel->is_mapped() && toplevel->should_be_decorated())
             {
-                if (n && n->view == toplevel)
-                {
-                    n->apply_margins();
-                    n->mark_dirty();
-                }
+                detach_view(ev->view, false);
+                attach_if_needed(toplevel);
             }
         };
 
